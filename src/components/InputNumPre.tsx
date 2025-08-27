@@ -1,0 +1,133 @@
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import useInputValidation from "./useInputValidation";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+
+interface InputNumPreProps {
+  label: string;
+  maxDigito: number;
+  defaulValues: string;
+  onMaxLength?: () => void;
+  onNavigateNext?: () => void;
+  onNavigatePrev?: () => void;
+}
+
+export interface InputNumPreHandle {
+  value: string;
+  clear: () => void;
+  resetToDefault: () => void;
+  focus: () => void;
+}
+
+export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
+  (
+    {
+      label,
+      maxDigito,
+      defaulValues,
+      onMaxLength,
+      onNavigateNext,
+      onNavigatePrev,
+    },
+    ref
+  ) => {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [isAutoFocused, setIsAutoFocused] = useState(false);
+
+    const {
+      value,
+      error,
+      validate,
+      clear,
+      reset,
+      replaceValue,
+      increment,
+      decrement,
+    } = useInputValidation(defaulValues, maxDigito, onMaxLength);
+
+    useImperativeHandle(ref, () => ({
+      value,
+      clear,
+      resetToDefault: reset,
+      focus: () => {
+        setIsAutoFocused(true);
+        inputRef.current?.focus();
+      },
+    }));
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const newValue = e.target.value;
+
+      if (isAutoFocused && newValue !== value) {
+        // Si fue enfocado automáticamente y el valor cambió, reemplazar
+        replaceValue(newValue);
+        setIsAutoFocused(false);
+      } else {
+        // Comportamiento normal
+        validate(newValue);
+      }
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "ArrowUp") {
+        e.preventDefault(); // Prevenir el comportamiento por defecto
+        increment();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault(); // Prevenir el comportamiento por defecto
+        decrement();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        onNavigateNext?.();
+      } else if (e.key === "ArrowRight") {
+        // Solo navegar si el cursor está al final del input
+        const input = e.currentTarget;
+        if (input.selectionStart === input.value.length) {
+          e.preventDefault();
+          onNavigateNext?.();
+        }
+      } else if (e.key === "ArrowLeft") {
+        // Solo navegar si el cursor está al inicio del input
+        const input = e.currentTarget;
+        if (input.selectionStart === 0) {
+          e.preventDefault();
+          onNavigatePrev?.();
+        }
+      }
+    };
+
+    const handleFocus = () => {
+      if (!isAutoFocused) {
+        // Solo seleccionar si no fue enfocado automáticamente
+        setTimeout(() => {
+          inputRef.current?.select();
+        }, 0);
+      }
+    };
+
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <Label
+          htmlFor={`input-num-pre-${label}`}
+          className="text-xs text-center w-16"
+        >
+          {label}
+        </Label>
+        <Input
+          id={`input-num-pre-${label}`}
+          type="text"
+          maxLength={maxDigito}
+          value={value}
+          onChange={handleChange}
+          onFocus={handleFocus}
+          onKeyDown={handleKeyDown}
+          className={`w-16 h-10 text-center border-2 rounded-md focus:border-blue-500 ${
+            error ? "border-red-500" : "border-gray-300"
+          }`}
+          ref={inputRef}
+        />
+      </div>
+    );
+  }
+);
+
+InputNumPre.displayName = "InputNumPre";
