@@ -47,7 +47,9 @@ export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
 
     useImperativeHandle(ref, () => ({
       value,
-      clear,
+      clear: () => {
+        clear(); 
+      },
       resetToDefault: reset,
       focus: () => {
         setIsAutoFocused(true);

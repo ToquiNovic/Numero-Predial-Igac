@@ -57,13 +57,15 @@ export const NumeroPredialForm = ({
   useEffect(() => {
     if (validateTrigger) {
       if (clearTrigger) {
-        // Reset all inputs to their default values
+        // Limpiar todos los inputs (dejar vacíos)
         inputRefs.current.forEach((inputRef) => {
-          inputRef?.resetToDefault();
+          inputRef?.clear();
         });
-        toast.success(
-          "Todos los campos han sido restablecidos a sus valores por defecto"
-        );
+
+        // opcional: enfocar el primer campo después de limpiar
+        inputRefs.current[0]?.focus();
+
+        toast.success("Todos los campos han sido limpiados");
         setClearTrigger(false);
         setValidateTrigger(false);
         return;
