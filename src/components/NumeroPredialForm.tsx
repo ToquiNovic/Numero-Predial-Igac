@@ -45,7 +45,6 @@ export const NumeroPredialForm = ({
   };
 
   const handleMaxLength = (currentIndex: number) => {
-    // Enfocar el siguiente input si existe
     const nextIndex = currentIndex + 1;
     if (nextIndex < inputRefs.current.length) {
       setTimeout(() => {
@@ -54,27 +53,57 @@ export const NumeroPredialForm = ({
     }
   };
 
+  // repartir en campos
+  const distribuirPredial = (digits: string) => {
+    let cursor = 0;
+    segmentos.forEach((seg, index) => {
+      const part = digits.slice(cursor, cursor + seg.maxLength);
+      cursor += seg.maxLength;
+      inputRefs.current[index]?.setValue(part);
+    });
+  };
+
+  // si pegan el predial completo en el primer input
+  const handleFirstInputPaste = (
+    text: string,
+    e: React.ClipboardEvent<HTMLInputElement>
+  ) => {
+    const digits = (text || "").replace(/\D/g, "");
+    if (digits.length === 30) {
+      e.preventDefault(); // 👈 evita que el input 1 meta solo 2 dígitos
+      distribuirPredial(digits);
+      toast.success("Número predial descompuesto en los campos.");
+      // opcional: enfocar el siguiente campo después de pegar
+      inputRefs.current[1]?.focus();
+    }
+  };
+
+  // (opcional) si alguien escribe el 30 completo en el primer input por código
+  const handleFirstInputChange = (value: string) => {
+    const digits = value.replace(/\D/g, "");
+    if (digits.length === 30) {
+      distribuirPredial(digits);
+      toast.success("Número predial descompuesto en los campos.");
+    }
+  };
+
   useEffect(() => {
     if (validateTrigger) {
       if (clearTrigger) {
-        // Limpiar todos los inputs (dejar vacíos)
         inputRefs.current.forEach((inputRef) => {
           inputRef?.clear();
         });
-
-        // opcional: enfocar el primer campo después de limpiar
         inputRefs.current[0]?.focus();
-
         toast.success("Todos los campos han sido limpiados");
         setClearTrigger(false);
         setValidateTrigger(false);
         return;
       }
 
-      // Get values from all inputs
       const values = inputRefs.current
         .map((inputRef) => inputRef?.value || "")
         .join("");
+
       let hasErrors = false;
 
       if (values.length !== 30) {
@@ -101,12 +130,10 @@ export const NumeroPredialForm = ({
       if (!hasErrors) {
         navigator.clipboard
           .writeText(values)
-          .then(() => {
-            toast.success("Número copiado al portapapeles: " + values);
-          })
-          .catch(() => {
-            toast.error("Error al copiar al portapapeles");
-          });
+          .then(() =>
+            toast.success("Número copiado al portapapeles: " + values)
+          )
+          .catch(() => toast.error("Error al copiar al portapapeles"));
       }
 
       setValidateTrigger(false);
@@ -124,6 +151,8 @@ export const NumeroPredialForm = ({
           onMaxLength={() => handleMaxLength(index)}
           onNavigateNext={() => handleNavigateNext(index)}
           onNavigatePrev={() => handleNavigatePrev(index)}
+          onChange={index === 0 ? handleFirstInputChange : undefined}
+          onPaste={index === 0 ? handleFirstInputPaste : undefined}
           ref={(el) => {
             inputRefs.current[index] = el;
           }}

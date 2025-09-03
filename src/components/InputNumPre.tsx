@@ -10,6 +10,8 @@ interface InputNumPreProps {
   onMaxLength?: () => void;
   onNavigateNext?: () => void;
   onNavigatePrev?: () => void;
+  onChange?: (value: string) => void;
+  onPaste?: (text: string, e: React.ClipboardEvent<HTMLInputElement>) => void; // 👈 nuevo
 }
 
 export interface InputNumPreHandle {
@@ -17,6 +19,7 @@ export interface InputNumPreHandle {
   clear: () => void;
   resetToDefault: () => void;
   focus: () => void;
+  setValue: (value: string) => void;
 }
 
 export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
@@ -28,6 +31,8 @@ export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
       onMaxLength,
       onNavigateNext,
       onNavigatePrev,
+      onChange,
+      onPaste, // 👈 nuevo
     },
     ref
   ) => {
@@ -48,12 +53,15 @@ export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
     useImperativeHandle(ref, () => ({
       value,
       clear: () => {
-        clear(); 
+        clear();
       },
       resetToDefault: reset,
       focus: () => {
         setIsAutoFocused(true);
         inputRef.current?.focus();
+      },
+      setValue: (val: string) => {
+        replaceValue(val);
       },
     }));
 
@@ -61,34 +69,37 @@ export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
       const newValue = e.target.value;
 
       if (isAutoFocused && newValue !== value) {
-        // Si fue enfocado automáticamente y el valor cambió, reemplazar
         replaceValue(newValue);
         setIsAutoFocused(false);
       } else {
-        // Comportamiento normal
         validate(newValue);
       }
+
+      if (onChange) onChange(newValue);
+    };
+
+    const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+      const text = e.clipboardData.getData("text");
+      if (onPaste) onPaste(text, e); // 👈 dejamos que el padre decida prevenir por longitud 30
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === "ArrowUp") {
-        e.preventDefault(); // Prevenir el comportamiento por defecto
+        e.preventDefault();
         increment();
       } else if (e.key === "ArrowDown") {
-        e.preventDefault(); // Prevenir el comportamiento por defecto
+        e.preventDefault();
         decrement();
       } else if (e.key === "Enter") {
         e.preventDefault();
         onNavigateNext?.();
       } else if (e.key === "ArrowRight") {
-        // Solo navegar si el cursor está al final del input
         const input = e.currentTarget;
         if (input.selectionStart === input.value.length) {
           e.preventDefault();
           onNavigateNext?.();
         }
       } else if (e.key === "ArrowLeft") {
-        // Solo navegar si el cursor está al inicio del input
         const input = e.currentTarget;
         if (input.selectionStart === 0) {
           e.preventDefault();
@@ -99,7 +110,6 @@ export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
 
     const handleFocus = () => {
       if (!isAutoFocused) {
-        // Solo seleccionar si no fue enfocado automáticamente
         setTimeout(() => {
           inputRef.current?.select();
         }, 0);
@@ -120,6 +130,7 @@ export const InputNumPre = forwardRef<InputNumPreHandle, InputNumPreProps>(
           maxLength={maxDigito}
           value={value}
           onChange={handleChange}
+          onPaste={handlePaste} // 👈 importante
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
           className={`w-16 h-10 text-center border-2 rounded-md focus:border-blue-500 ${
